@@ -70,6 +70,7 @@ dependencies {
     implementation(group = "org.springdoc", name = "springdoc-openapi-kotlin", version = "1.7.0")
 
 }
+
 tasks.withType<Test> {
     useJUnitPlatform()
 }
