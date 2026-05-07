@@ -28,6 +28,15 @@ repositories {
     maven { url = uri("https://maven.taktik.be/content/groups/public") }
 }
 
+configurations.all {
+    resolutionStrategy.eachDependency {
+        if (requested.group == "ca.uhn.hapi.fhir" && requested.name.startsWith("org.hl7.fhir.")) {
+            useVersion("6.2.4")
+            because("fhir-visualization-tool 1.16 ships validation 6.2.4, which references FilesystemPackageCacheManager.FilesystemPackageCacheMode (removed in utilities 6.4.0). Pin all org.hl7.fhir.* siblings to 6.2.4 to keep validation API binary-compatible.")
+        }
+    }
+}
+
 val repoUsername: String by project
 val repoPassword: String by project
 
