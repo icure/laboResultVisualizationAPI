@@ -61,8 +61,8 @@ java {
 
 dependencies {
     implementation("be.fgov.ehealth:fhir-visualization-tool:1.16")
-    implementation("ca.uhn.hapi.fhir:hapi-fhir-structures-r4:7.6.1")
-    implementation("ca.uhn.hapi.fhir:hapi-fhir-base:7.6.1")
+    implementation("ca.uhn.hapi.fhir:hapi-fhir-structures-r4:6.10.3")
+    implementation("ca.uhn.hapi.fhir:hapi-fhir-base:6.10.3")
 
     implementation("org.jetbrains.kotlin:kotlin-reflect")
     implementation("org.jetbrains.kotlin:kotlin-stdlib-jdk8")
