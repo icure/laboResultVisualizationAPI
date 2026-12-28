@@ -6,26 +6,21 @@ val mavenReleasesRepository: String by project
 plugins {
     kotlin("jvm") version "1.6.21"
     kotlin("plugin.spring") version "1.5.31"
-    id("com.taktik.gradle.git-version") version "2.0.13-gd2de854853"
-    id("com.taktik.gradle.helm-repository") version "0.2.24-g9f69211aad"
     id("org.springframework.boot") version "2.6.2"
     id("io.spring.dependency-management") version "1.0.11.RELEASE"
 }
 
-buildscript {
-    repositories {
-        mavenCentral()
-        gradlePluginPortal()
-        maven { url = uri("https://maven.taktik.be/content/groups/public") }
-    }
-    dependencies {
-        classpath("com.taktik.gradle:gradle-plugin-helm-repository:0.2.20-7b38909679")
-    }
-}
-
 repositories {
     mavenCentral()
-    maven { url = uri("https://maven.taktik.be/content/groups/public") }
+    // be.fgov.ehealth:fhir-visualization-tool. Needs credentials: -PrepoUsername / -PrepoPassword,
+    // or ORG_GRADLE_PROJECT_repoUsername / ORG_GRADLE_PROJECT_repoPassword.
+    maven {
+        url = uri("https://maven.taktik.be/content/groups/public")
+        credentials {
+            username = findProperty("repoUsername") as String?
+            password = findProperty("repoPassword") as String?
+        }
+    }
 }
 
 configurations.all {
@@ -42,6 +37,7 @@ val repoPassword: String by project
 
 val kotlinCoroutinesVersion = "1.6.4"
 
+// Set by CI (-PgitVersion=...): the jar is named ehealth-fhirviz-<gitVersion>.jar
 val gitVersion: String? by project
 
 group = "io.icure"

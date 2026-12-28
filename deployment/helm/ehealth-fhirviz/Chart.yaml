@@ -1,6 +1,6 @@
 apiVersion: v2
 name: ehealth-fhirviz
-# Set by CI to the image tag (taktik/git-version)
+# Set by CI to the image tag (git describe, e.g. 0.1.121-g<hash>)
 version: 0.0.0
 description: eHealth FHIR lab result visualization (fhirviz.icure.cloud)
 type: application
