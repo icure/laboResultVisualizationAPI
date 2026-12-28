@@ -3,8 +3,10 @@ steps:
         entrypoint: 'bash'
         args: [ '-c', 'git fetch --unshallow --tags && git checkout ${BRANCH_NAME}' ]
 
-    -   name: 'taktik/git-version:2.0.5-g16ba274290'
-        args: [ '-f', 'git.version' ]
+    # Version from the last tag: 0.1 + 121 commits + hash -> 0.1.121-g<hash> (valid semver, also the chart version)
+    -   name: 'gcr.io/cloud-builders/git'
+        entrypoint: 'bash'
+        args: [ '-c', 'git describe --tags --long --abbrev=10 | sed -E "s/-([0-9]+)-g([0-9a-f]+)$/.\\1-g\\2/" > git.version && cat git.version && grep -Eq "^[0-9]+\\.[0-9]+\\.[0-9]+-g[0-9a-f]+$" git.version' ]
 
     # Images and the chart go to Artifact Registry (taktik-icure) only. docker.taktik.be is still used to pull the
     # base image (ubuntu-jdk) and, through the build args, the Maven dependencies.
@@ -15,7 +17,7 @@ steps:
 
     -   name: 'docker:24-git'
         entrypoint: 'sh'
-        args: [ '-c', 'echo $$REPO_PASSWORD | docker login docker.taktik.be --username=$$REPO_USERNAME --password-stdin && docker login ${_GAR_HOST} --username=oauth2accesstoken --password-stdin < /workspace/.gar-token' ]
+        args: [ '-c', 'echo $$REPO_PASSWORD | docker login docker.taktik.be --username=$$REPO_USERNAME --password-stdin && docker login ${_GAR_HOST} --username=oauth2accesstoken --password-stdin < /workspace/.gar-token; rc=$?; rm -f /workspace/.gar-token; exit $rc' ]
         secretEnv: [ 'REPO_USERNAME', 'REPO_PASSWORD' ]
 
     -   name: 'docker:24-git'
@@ -25,7 +27,7 @@ steps:
     # Build image (holds the jar), read by package.Dockerfile
     -   name: 'docker:24-git'
         entrypoint: 'sh'
-        args: [ '-c', 'docker build --progress=plain -f build.Dockerfile --push -t "${_GAR_HOST}/taktik-icure/docker/ehealth-fhirviz-build:$(cat git.version)" --build-arg "repoUsername=$$REPO_USERNAME" --build-arg "repoPassword=$$REPO_PASSWORD" .' ]
+        args: [ '-c', 'docker build --progress=plain -f build.Dockerfile --push -t "${_GAR_HOST}/taktik-icure/docker/ehealth-fhirviz-build:$(cat git.version)" --build-arg "repoUsername=$$REPO_USERNAME" --build-arg "repoPassword=$$REPO_PASSWORD" --build-arg "version=$(cat git.version)" .' ]
         secretEnv: [ 'REPO_USERNAME', 'REPO_PASSWORD' ]
 
     -   name: 'docker:24-git'
