@@ -1,22 +1,88 @@
 pullPolicy: "IfNotPresent"
-ingressClassName: "haproxy"
+ingressClassName: "haproxy-icure"
+
+# Default image pull secrets (can be overridden per image)
+imagePullSecrets:
+  - name: regsecret
+
 #tls:
-#  - secretName: tls-example-com
-#    hosts:
-#      - one.example.com
-#      - two.example.com
+#  -   hosts:
+#        - fhirviz.icure.cloud
+#      secretName: wildcard-icure-cloud-tls
 
 images:
   fhirviz:
-    repository: "docker.taktik.be/icure/ehealth-fhirviz"
-    tag: ""
+    repository: "europe-west1-docker.pkg.dev/taktik-icure/docker/ehealth-fhirviz"
+    tag: ""  # Defaults to Chart.Version, which CI sets to the image tag
     replicaCount: 1
+    # imagePullSecrets: []  # Optional: override global imagePullSecrets for this deployment
+
+    servicePort: 8912  # The application listens on 8912
+
     javaOpts: "-Xmx2048m"
-    memoryRequest: "3Gi"
-    cpuRequest: 5m
-    cpuLimit: 2
-    debug: true
+    debug: false         # Adds a JDWP agent on port 5005
+    debugsuspend: false  # Same, and waits for a debugger before starting
+
+    memoryRequest: "2Gi"
+    memoryLimit: "4Gi"
+    cpuRequest: 50m
+    cpuLimit: 1
+
+    # Plain environment variables, e.g.
+    #   IO_ICURE_ICDX_ICURE_BASE_PATH: https://api.icure.cloud
+    #   spring_profiles_active: BELGIUM
     env: {}
 
-paths:
-  /: {}
+    readinessProbe:
+      enabled: true
+      httpGet:
+        path: /actuator/health/readiness
+        port: ""  # Defaults to servicePort
+      initialDelaySeconds: 20
+      periodSeconds: 10
+      timeoutSeconds: 5
+      successThreshold: 2
+      failureThreshold: 3
+
+    livenessProbe:
+      enabled: true
+      httpGet:
+        path: /actuator/health/liveness
+        port: ""  # Defaults to servicePort
+      initialDelaySeconds: 600
+      periodSeconds: 30
+      timeoutSeconds: 8
+      successThreshold: 1
+      failureThreshold: 10
+
+    # Rolling update strategy
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+
+    # Service configuration
+    service:
+      type: ClusterIP
+      annotations: {}
+
+    podAnnotations: {}
+    podSecurityContext: {}
+    containerSecurityContext: {}
+
+    # Additional volumes and volume mounts
+    volumes: []
+    volumeMounts: []
+
+    nodeSelector: {}
+    tolerations: []
+    topologySpreadConstraints: []
+    priorityClassName: ""
+
+    # No ingress by default. Example:
+    # ingresses:
+    #   - virtualHosts:
+    #       - fhirviz.icure.cloud
+    #     servicePort: 8912
+    #     path: /
+    #     annotations: {}
+    ingresses: []

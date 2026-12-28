@@ -1,69 +1,39 @@
-{{- if and .Values.paths .Values.tls }}
 {{- $root := .Values }}
-{{- range $path, $ingress := .Values.paths }}
-{{- if or (not $ingress.condition) (eq (tpl $ingress.condition $) "true") }}
+{{- range $serviceName, $serviceValues := .Values.images }}
+{{- range $idx, $ingress := $serviceValues.ingresses }}
+---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-    name: "{{ template "fullname" $ }}-ingress{{ $path | replace "/" "-slash-" | trimSuffix "-" }}"
-    annotations:
-        {{- if $ingress.annotations }}
-{{ toYaml $ingress.annotations | indent 8 }}
-        {{- end }}
-        {{- if $root.oldIngressApi }}
-        kubernetes.io/ingress.class: {{ $root.ingressClassName }}
-        {{- end }}
+  name: "{{ template "fullname" $ }}-ingress-{{ $serviceName | lower }}-{{ $idx }}"
+  {{- with $ingress.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
 spec:
-    {{- if not $root.oldIngressApi }}
-    ingressClassName: {{ $root.ingressClassName }}
+  ingressClassName: {{ $root.ingressClassName }}
+  {{- with $root.tls }}
+  tls:
+    {{- range . }}
+    - secretName: {{ .secretName }}
+      {{- with .hosts }}
+      hosts:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
     {{- end }}
-    tls:
-        {{- range $root.tls }}
-        -   secretName: {{ .secretName | default .refName }}
-            hosts:
-                {{- range .hosts }}
-                -   {{ . }}
-                {{- end }}
-        {{- end }}
-    rules:
-        {{- range $root.tls }}
-        {{- range .hosts }}
-        {{- include "rules" (list $ $path $ingress) | nindent 8 }}
-            host: {{ . }}
-        {{- end }}
-        {{- end }}
----
-{{- if $ingress.namespace }}
-kind: Service
-apiVersion: v1
-metadata:
-    name: "{{ $ingress.serviceName }}-from-{{ $ingress.namespace }}"
-spec:
-    type: ExternalName
-    externalName: "{{ $ingress.serviceName }}.{{ $ingress.namespace }}.svc.cluster.local"
-    ports:
-        -   port: {{ $ingress.servicePort | default 80 }}
----
-{{- end }}
-{{- end }}
-{{- end }}
-{{- end }}
-
-{{- define "rules" -}}
-{{- $ := index . 0 }}
-{{- $path := index . 1 }}
-{{- $ingress := index . 2 }}
--   http:
+  {{- end }}
+  rules:
+    {{- range (required "each ingress needs virtualHosts" $ingress.virtualHosts) }}
+    - host: {{ . }}
+      http:
         paths:
-            -   path: {{ $path }}
-                pathType: {{ $ingress.pathType | default "Prefix" }}
-                backend:
-                    service:
-                        {{- if $ingress.namespace }}
-                        name: "{{ $ingress.serviceName }}-from-{{ $ingress.namespace }}"
-                        {{- else }}
-                        name: "{{ tpl ($ingress.serviceName | default (include "fullname" $)) $ }}{{ $ingress.serviceNameSuffix | default "" }}"
-                        {{- end }}
-                        port:
-                            number: {{ $ingress.servicePort | default 80 }}
+          - path: {{ $ingress.path | default "/" }}
+            pathType: {{ $ingress.pathType | default "Prefix" }}
+            backend:
+              service:
+                name: "{{ template "fullname" $ }}-{{ $serviceName }}"
+                port:
+                  number: {{ $ingress.servicePort | default $serviceValues.servicePort | default 8912 }}
+    {{- end }}
+{{- end }}
 {{- end }}

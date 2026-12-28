@@ -6,23 +6,48 @@ steps:
     -   name: 'taktik/git-version:2.0.5-g16ba274290'
         args: [ '-f', 'git.version' ]
 
+    # Images and the chart go to Artifact Registry (taktik-icure) only. docker.taktik.be is still used to pull the
+    # base image (ubuntu-jdk) and, through the build args, the Maven dependencies.
+    # The build's service account needs roles/artifactregistry.writer on the docker and helm repositories.
+    -   name: 'gcr.io/cloud-builders/gcloud'
+        entrypoint: 'bash'
+        args: [ '-c', 'gcloud auth print-access-token > /workspace/.gar-token' ]
+
     -   name: 'docker:24-git'
         entrypoint: 'sh'
-        args: [ '-c', 'echo $$REPO_PASSWORD | docker login docker.taktik.be --username=$$REPO_USERNAME --password-stdin' ]
+        args: [ '-c', 'echo $$REPO_PASSWORD | docker login docker.taktik.be --username=$$REPO_USERNAME --password-stdin && docker login ${_GAR_HOST} --username=oauth2accesstoken --password-stdin < /workspace/.gar-token' ]
         secretEnv: [ 'REPO_USERNAME', 'REPO_PASSWORD' ]
 
     -   name: 'docker:24-git'
         entrypoint: 'sh'
         args: ['-c', 'docker buildx create --name multiarch --driver docker-container --use']
 
+    # Build image (holds the jar), read by package.Dockerfile
     -   name: 'docker:24-git'
         entrypoint: 'sh'
-        args: [ '-c', 'docker build --progress=plain -f build.Dockerfile --push -t "docker.taktik.be/icure/ehealth-fhirviz:$(cat git.version)" --build-arg "repoUsername=$$REPO_USERNAME" --build-arg "repoPassword=$$REPO_PASSWORD" .' ]
+        args: [ '-c', 'docker build --progress=plain -f build.Dockerfile --push -t "${_GAR_HOST}/taktik-icure/docker/ehealth-fhirviz-build:$(cat git.version)" --build-arg "repoUsername=$$REPO_USERNAME" --build-arg "repoPassword=$$REPO_PASSWORD" .' ]
         secretEnv: [ 'REPO_USERNAME', 'REPO_PASSWORD' ]
 
     -   name: 'docker:24-git'
         entrypoint: 'sh'
-        args: [ '-c', 'docker build --builder multiarch --progress=plain -f package.Dockerfile --push --platform linux/amd64,linux/arm64 -t docker.taktik.be/icure/ehealth-fhirviz:latest -t docker.taktik.be/icure/ehealth-fhirviz:$(cat ./git.version) --build-arg "version=$(cat ./git.version)" .' ]
+        args: [ '-c', 'docker build --builder multiarch --progress=plain -f package.Dockerfile --push --platform linux/amd64,linux/arm64 -t ${_GAR_HOST}/taktik-icure/docker/ehealth-fhirviz:latest -t ${_GAR_HOST}/taktik-icure/docker/ehealth-fhirviz:$(cat ./git.version) --build-arg "version=$(cat ./git.version)" .' ]
+
+    # Fresh access token for the Helm OCI push (the one fetched before the image build may have expired)
+    -   name: 'gcr.io/cloud-builders/gcloud'
+        entrypoint: 'bash'
+        args: [ '-c', 'gcloud auth print-access-token > /workspace/.gar-token' ]
+
+    # The chart version is the image tag
+    -   name: 'alpine/helm:3.9.3'
+        entrypoint: 'sh'
+        args: [ '-c', 'v=$(cat git.version) && helm package ./deployment/helm/ehealth-fhirviz --version $v --app-version $v -d . && helm registry login ${_GAR_HOST} --username=oauth2accesstoken --password-stdin < /workspace/.gar-token && rm -f /workspace/.gar-token && helm push ./ehealth-fhirviz-$v.tgz oci://${_GAR_HOST}/taktik-icure/helm' ]
+
+substitutions:
+    _GAR_HOST: 'europe-west1-docker.pkg.dev'
+
+options:
+    # The trigger may forward substitutions (e.g. _DOCKER_USERNAME) that are not used here
+    substitutionOption: ALLOW_LOOSE
 
 availableSecrets:
     secretManager:

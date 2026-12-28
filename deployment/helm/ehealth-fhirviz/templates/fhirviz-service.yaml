@@ -1,20 +1,28 @@
-{{- if .Values.images.fhirviz.replicaCount }}
+{{- $v := .Values.images.fhirviz -}}
+{{- if $v.replicaCount }}
 apiVersion: v1
 kind: Service
 metadata:
-    name: "{{ template "fullname" . }}"
-    labels:
-        app: {{ template "name" . }}
-        chart: {{ template "chart" . }}
-        release: {{ .Release.Name }}
-        heritage: {{ .Release.Service }}
+  name: "{{ template "fullname" . }}-fhirviz"
+  labels:
+    app: {{ template "name" . }}
+    chart: {{ template "chart" . }}
+    release: {{ .Release.Name }}
+    heritage: {{ .Release.Service }}
+    component: "fhirviz"
+  {{- with $v.service.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
 spec:
-    ports:
-        - protocol: TCP
-          port: 80
-          targetPort: http
-          name: http
-    selector:
-        app: {{ template "name" . }}
-        release: {{ .Release.Name }}
-        {{- end }}
+  type: {{ $v.service.type | default "ClusterIP" }}
+  ports:
+    - protocol: TCP
+      port: {{ $v.servicePort | default 8912 }}
+      name: http
+      targetPort: http
+  selector:
+    app: {{ template "name" . }}
+    release: {{ .Release.Name }}
+    component: "fhirviz"
+{{- end }}
