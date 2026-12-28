@@ -1,5 +1,5 @@
 ARG version
-FROM --platform=$BUILDPLATFORM docker.taktik.be/icure/ehealth-fhirviz:$version as builder
+FROM --platform=$BUILDPLATFORM europe-west1-docker.pkg.dev/taktik-icure/docker/ehealth-fhirviz-build:$version as builder
 
 FROM docker.taktik.be/ubuntu-jdk:17.0.21.1
 ARG version
