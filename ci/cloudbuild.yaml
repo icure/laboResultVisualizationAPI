@@ -3,10 +3,11 @@ steps:
         entrypoint: 'bash'
         args: [ '-c', 'git fetch --unshallow --tags && git checkout ${BRANCH_NAME}' ]
 
-    # Version from the last tag: 0.1 + 121 commits + hash -> 0.1.121-g<hash> (valid semver, also the chart version)
+    # Version from the last two-part tag: 0.1 + 121 commits + hash -> 0.1.121-g<hash> (valid semver, also the chart
+    # version). Three-part tags are ignored: the sed below only handles X.Y.
     -   name: 'gcr.io/cloud-builders/git'
         entrypoint: 'bash'
-        args: [ '-c', 'git describe --tags --long --abbrev=10 | sed -E "s/-([0-9]+)-g([0-9a-f]+)$/.\\1-g\\2/" > git.version && cat git.version && grep -Eq "^[0-9]+\\.[0-9]+\\.[0-9]+-g[0-9a-f]+$" git.version' ]
+        args: [ '-c', 'git describe --tags --long --abbrev=10 --match ''[0-9]*.[0-9]*'' --exclude ''*.*.*'' | sed -E "s/-([0-9]+)-g([0-9a-f]+)$/.\\1-g\\2/" > git.version && cat git.version && grep -Eq "^[0-9]+\\.[0-9]+\\.[0-9]+-g[0-9a-f]+$" git.version' ]
 
     # Images and the chart go to Artifact Registry (taktik-icure) only. docker.taktik.be is still used to pull the
     # base image (ubuntu-jdk) and, through the build args, the Maven dependencies.

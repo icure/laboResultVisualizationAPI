@@ -1,3 +1,6 @@
+{{- if or (hasKey .Values "paths") (hasKey .Values "oldIngressApi") }}
+{{- fail "paths and oldIngressApi were replaced by images.<name>.ingresses (see values.yaml)" }}
+{{- end }}
 {{- $root := .Values }}
 {{- range $serviceName, $serviceValues := .Values.images }}
 {{- range $idx, $ingress := $serviceValues.ingresses }}
