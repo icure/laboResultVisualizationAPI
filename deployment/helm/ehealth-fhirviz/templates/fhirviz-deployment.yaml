@@ -1,3 +1,6 @@
+{{- if or (hasKey .Values.images.fhirviz "noReadiness") (hasKey .Values.images.fhirviz "noLiveness") }}
+{{- fail "noReadiness/noLiveness were replaced by images.fhirviz.readinessProbe.enabled / livenessProbe.enabled" }}
+{{- end }}
 {{- $v := .Values.images.fhirviz -}}
 {{- if $v.replicaCount }}
 {{- $servicePort := $v.servicePort | default 8912 -}}
